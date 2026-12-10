@@ -138,6 +138,20 @@
     var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), n;
     while((n = w.nextNode())){ n.nodeValue = n.nodeValue.replace(/« /g, "«\u00a0").replace(/ (»|\?|!|:|;)/g, "\u00a0$1"); }
   }
+  // Remet les paragraphes : texte collé sans balises, sauts de ligne dans un même <p>, ou double <br>.
+  function normaliserCorps(html){
+    html = String(html || "").replace(/\r\n?/g, "\n").replace(/&nbsp;/g, " ").replace(/\u00a0/g, " ");
+    if(!/<(p|div|ul|ol|h[1-6]|blockquote|figure|table)[\s>]/i.test(html)){
+      return html.split(/\n+/).map(function(s){ return s.trim(); }).filter(Boolean)
+        .map(function(s){ return "<p>" + s.replace(/(<br\s*\/?>\s*){2,}/gi, "</p><p>") + "</p>"; }).join("\n");
+    }
+    return html.replace(/<p([^>]*)>([\s\S]*?)<\/p>/gi, function(m, attrs, inner){
+      var parts = inner.split(/(?:<br\s*\/?>\s*){2,}|\n+/i).map(function(s){ return s.trim(); }).filter(function(s){ return s && !/^(<br\s*\/?>\s*)+$/i.test(s); });
+      if(parts.length < 2){ return m; }
+      return parts.map(function(s){ return "<p" + attrs + ">" + s + "</p>"; }).join("\n");
+    });
+  }
+
   function preparerCorps(corps, a){
     // images insérées dans le texte : cadre + légende (texte alternatif, et crédit dans le titre)
     corps.querySelectorAll("img").forEach(function(img){
@@ -170,7 +184,7 @@
     if(a.auteur){ meta.appendChild(document.createTextNode(T("par") + " " + a.auteur + ".")); }
     if(a.periode){ var sp = document.createElement("span"); sp.lang = la; sp.textContent = " " + a.periode + "."; meta.appendChild(sp); }
     var corps = document.getElementById("lecture-corps"); corps.setAttribute("lang", la);
-    corps.innerHTML = a.corps || "";
+    corps.innerHTML = normaliserCorps(a.corps);
     preparerCorps(corps, a);
     if(a.lien_video){
       var pl = document.createElement("p"); pl.className = "lien-externe";
